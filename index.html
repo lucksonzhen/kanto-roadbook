@@ -1,0 +1,791 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-WUT9enYTwaBiMnuAx5OlMKPfIp1Di3e4VtBiFIYgKjg=' 'sha256-O9pByQ4AJT7UXyRE6zZITDn0V8k/ALuOQfv1/eELrj0='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="icon" href="data:,">
+  <title>关东路书 · 网页预览</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, "Microsoft YaHei", sans-serif; color: #29223a; background: #f7f6fa; }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    main { width: min(100% - 32px, 710px); margin: 0 auto; padding: 40px 0 36px; }
+    header { padding: clamp(24px, 5vw, 38px); background: #eeebf9; border: 1px solid #e3dff4; border-radius: 22px; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(28px, 6vw, 38px); font-weight: 760; line-height: 1.2; letter-spacing: -0.035em; }
+    p { line-height: 1.6; }
+    .intro { margin-top: 9px; color: #4c435d; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; align-items: center; }
+    button, select { font: inherit; cursor: pointer; }
+    button { border: 1px solid transparent; border-radius: 12px; min-height: 44px; padding: 8px 15px; font-weight: 650; }
+    :focus-visible { outline: 3px solid #6b50aa; outline-offset: 3px; }
+    #open-file { background: #5b3f96; color: #fff; }
+    #open-file:hover { background: #4a327f; }
+    #clear-file { color: #4d3776; border-color: #d7cceb; background: #f7f3ff; }
+    .only-local { color: #504561; font-size: .86rem; margin-top: 15px; }
+    .feedback { margin: 12px 4px 0; font-size: .9rem; color: #564967; overflow-wrap: anywhere; }
+    .feedback:empty { display: none; }
+    .feedback[data-error] { color: #8b2c46; }
+    #overview { margin-top: 24px; }
+    #trip-heading { font-size: 1.28rem; line-height: 1.4; overflow-wrap: anywhere; }
+    #conflict-note { color: #654d24; margin-top: 6px; font-size: .88rem; }
+    .filter { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: .9rem; color: #51455f; }
+    select { width: min(100%, 290px); min-height: 44px; border: 1px solid #dbd5e6; border-radius: 10px; padding: 7px 9px; background: #fff; color: #30243e; }
+    .day { margin-top: 24px; }
+    .day h3 { font-size: 1rem; line-height: 1.45; margin: 0 4px 9px; overflow-wrap: anywhere; }
+    .entries { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+    .entry { background: #fff; border: 1px solid #e4dfeb; border-radius: 14px; }
+    summary { display: grid; grid-template-columns: minmax(0, 1fr) 16px; gap: 10px; align-items: center; cursor: pointer; padding: 12px 14px; list-style: none; }
+    summary::-webkit-details-marker { display: none; }
+    summary::after { content: '›'; font-size: 1.35rem; color: #6b528f; transition: transform 120ms; }
+    details[open] summary::after { transform: rotate(90deg); }
+    .compact-row { padding: 12px 14px; }
+    .row-meta { display: flex; flex-wrap: wrap; align-items: baseline; gap: 7px; color: #5e4c77; font-size: .79rem; overflow-wrap: anywhere; }
+    time { font-variant-numeric: tabular-nums; font-weight: 650; }
+    .row-title { display: block; font-weight: 700; line-height: 1.42; margin-top: 2px; overflow-wrap: anywhere; }
+    .row-location { display: block; color: #514961; font-size: .86rem; margin-top: 3px; overflow-wrap: anywhere; }
+    .details { padding: 0 14px 12px; color: #423751; }
+    .details dl { border-top: 1px solid #eeeaf3; margin: 0; padding-top: 9px; }
+    .details dt { font-weight: 650; font-size: .8rem; margin: 5px 0 2px; }
+    .details dd { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; font-size: .91rem; }
+    @media (max-width: 420px) { main { padding-top: 20px; } }
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>关东路书</h1>
+      <p class="intro">打开安卓路书导出的 JSON，按日期查看安排。</p>
+      <div class="actions">
+        <input id="roadbook-file" type="file" accept=".json,application/json" hidden>
+        <button type="button" id="open-file">打开路书 JSON</button>
+        <button type="button" id="clear-file" hidden>关闭预览</button>
+      </div>
+      <p class="only-local">文件只在当前浏览器读取。多人编辑和同步在安卓 App 的「协作」里使用。</p>
+      <noscript><p class="feedback">请启用 JavaScript 后打开路书文件。</p></noscript>
+    </header>
+    <p id="feedback" class="feedback" role="status" aria-live="polite"></p>
+    <section id="overview" aria-labelledby="trip-heading" hidden>
+      <h2 id="trip-heading"></h2>
+      <p id="conflict-note" hidden></p>
+      <label class="filter" for="date-filter">日期<select id="date-filter"></select></label>
+      <div id="dates"></div>
+    </section>
+  </main>
+  <script>
+(function (root) {
+  'use strict';
+
+  const FORMAT = 'kanto-roadbook';
+  const VERSION = 1;
+  const MAX_BYTES = 5 * 1024 * 1024;
+  const MAX_RECORDS = 2000;
+  const MAX_FIELDS = 40;
+  const MAX_ACTORS = 256;
+  const MAX_TEXT = 24000;
+  const RECORD_TYPES = ['activity', 'transport', 'booking', 'restaurant', 'todo', 'checklist', 'note'];
+  const DELETED = '$deleted';
+  const BASE_ACTOR = 'base';
+  const SAFE_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/;
+  const SAFE_FIELD = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+  const own = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
+  const dictionary = () => Object.create(null);
+  const copy = object => Object.assign(dictionary(), object);
+  const isObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const isCounter = value => Number.isSafeInteger(value) && value > 0;
+
+  function check(condition, message) {
+    if (!condition) throw new Error(message);
+  }
+
+  function isId(value) {
+    return typeof value === 'string' && SAFE_ID.test(value);
+  }
+
+  function isField(value) {
+    return SAFE_FIELD.test(value) && value !== 'id' && value !== 'constructor' && value !== 'prototype';
+  }
+
+  function makeId() {
+    let bytes;
+    if (root.crypto && typeof root.crypto.getRandomValues === 'function') {
+      bytes = root.crypto.getRandomValues(new Uint8Array(16));
+    } else if (typeof require === 'function') {
+      bytes = require('crypto').randomBytes(16);
+    } else {
+      throw new Error('无法生成本机标识。');
+    }
+    return Array.from(bytes, byte => ('0' + byte.toString(16)).slice(-2)).join('');
+  }
+
+  function authorName(value) {
+    return typeof value === 'string' && value.trim() ? value.trim().slice(0, 60) : '未署名';
+  }
+
+  function verifyField(field, value) {
+    check(typeof value === 'string' && value.length <= MAX_TEXT, '条目字段格式无效或内容过长。');
+    if (field === 'title' || field === 'type') {
+      check(value.trim(), '条目名称和类型不能为空。');
+    }
+    if (field === 'type') check(RECORD_TYPES.includes(value), '此版本不支持这个条目分类。');
+    if (field === 'date' && value) {
+      const date = new Date(value + 'T00:00:00Z');
+      const valid = /^\d{4}-\d{2}-\d{2}$/.test(value)
+        && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+      check(valid, '日期须使用 YYYY-MM-DD 格式。');
+    }
+  }
+
+  function validateFields(fields, requireCore) {
+    check(isObject(fields), '条目格式无效。');
+    const keys = Object.keys(fields);
+    check(keys.length <= MAX_FIELDS, '条目字段过多。');
+    if (requireCore) {
+      check(own(fields, 'type') && own(fields, 'title'), '条目缺少名称或类型。');
+    }
+    keys.forEach(field => {
+      check(isField(field), '条目字段名称无效。');
+      verifyField(field, fields[field]);
+    });
+    return keys;
+  }
+
+  function initialRegister(value, writer) {
+    const seen = dictionary();
+    seen[writer.actor] = writer.seq;
+    return { seen, entries: [Object.assign({ value }, writer)] };
+  }
+
+  function initialRecord(fields, writer) {
+    const registers = dictionary();
+    validateFields(fields, true).forEach(field => {
+      registers[field] = initialRegister(fields[field], writer);
+    });
+    return { deleted: initialRegister(false, writer), fields: registers };
+  }
+
+  function create(base, actorId) {
+    check(isObject(base) && isId(base.tripId), '路书标识无效。');
+    check(typeof base.title === 'string' && base.title.trim() && base.title.length <= 200, '路书名称无效。');
+    check(Array.isArray(base.records) && base.records.length <= MAX_RECORDS, '路书条目格式无效或条目过多。');
+    const actor = actorId === undefined ? 'a-' + makeId() : actorId;
+    check(isId(actor) && actor !== BASE_ACTOR, '本机标识无效。');
+    const records = dictionary();
+    const seed = { actor: BASE_ACTOR, seq: 1, author: '路书初始内容' };
+    base.records.forEach(record => {
+      check(isObject(record) && isId(record.id) && !own(records, record.id), '路书条目标识无效或重复。');
+      const fields = copy(record);
+      delete fields.id;
+      records[record.id] = initialRecord(fields, seed);
+    });
+    return { tripId: base.tripId, title: base.title, actor, counter: 0, records };
+  }
+
+  function dot(entry) {
+    return entry.actor + '@' + entry.seq;
+  }
+
+  function choices(register) {
+    const sorted = register.entries.slice().sort((a, b) => {
+      if (a.actor !== b.actor) return a.actor < b.actor ? -1 : 1;
+      return a.seq - b.seq;
+    });
+    const seenValues = new Set();
+    const result = [];
+    sorted.forEach(entry => {
+      if (seenValues.has(entry.value)) return;
+      seenValues.add(entry.value);
+      result.push({ key: dot(entry), value: entry.value, author: entry.author });
+    });
+    return result;
+  }
+
+  function isDeleted(record) {
+    // Keep a contested record visible until the travelers settle the deletion.
+    return record.deleted.entries.every(entry => entry.value === true);
+  }
+
+  function records(state) {
+    const visible = [];
+    Object.keys(state.records).forEach(id => {
+      const record = state.records[id];
+      if (isDeleted(record)) return;
+      const result = { id };
+      Object.keys(record.fields).forEach(field => {
+        result[field] = choices(record.fields[field])[0].value;
+      });
+      visible.push(result);
+    });
+    return visible;
+  }
+
+  function conflicts(state) {
+    const result = [];
+    Object.keys(state.records).forEach(id => {
+      const record = state.records[id];
+      if (isDeleted(record)) return;
+      const deletion = choices(record.deleted);
+      if (deletion.length > 1) result.push({ id, field: DELETED, choices: deletion });
+      Object.keys(record.fields).forEach(field => {
+        const alternatives = choices(record.fields[field]);
+        if (alternatives.length > 1) result.push({ id, field, choices: alternatives });
+      });
+    });
+    return result;
+  }
+
+  function nextWrite(state, author) {
+    const seq = state.counter + 1;
+    check(isCounter(seq), '本机修改次数超出上限。');
+    return { actor: state.actor, seq, author: authorName(author) };
+  }
+
+  function overwrite(register, value, writer) {
+    if (!register) return initialRegister(value, writer);
+    const seen = copy(register.seen);
+    seen[writer.actor] = writer.seq;
+    check(Object.keys(seen).length <= MAX_ACTORS, '同一字段的协作者过多。');
+    return { seen, entries: [Object.assign({ value }, writer)] };
+  }
+
+  function markKept(register, writer) {
+    // Refresh the keep vote without silently dismissing a pending deletion.
+    // A fresh edit can still conflict with a peer's later, unseen resolution.
+    const updated = overwrite(register, false, writer);
+    const pendingDeletes = register.entries.filter(entry => entry.value === true);
+    updated.entries.push(...pendingDeletes);
+    return updated;
+  }
+
+  function withRecord(state, id, record, writer) {
+    const records = copy(state.records);
+    records[id] = record;
+    return Object.assign({}, state, { records, counter: writer.seq });
+  }
+
+  function visibleRecord(state, id) {
+    const record = state.records[id];
+    check(record && !isDeleted(record), '找不到这条路书内容。');
+    return record;
+  }
+
+  function add(state, fields, author) {
+    check(Object.keys(state.records).length < MAX_RECORDS, '路书条目已达上限。');
+    const id = 'r-' + makeId();
+    check(!own(state.records, id), '条目标识重复，请重试。');
+    const writer = nextWrite(state, author);
+    return withRecord(state, id, initialRecord(fields, writer), writer);
+  }
+
+  function edit(state, id, patch, author) {
+    const record = visibleRecord(state, id);
+    const changes = validateFields(patch, false).filter(field => {
+      const current = record.fields[field];
+      return !current || choices(current)[0].value !== patch[field];
+    });
+    if (!changes.length) return state;
+    const fields = copy(record.fields);
+    const writer = nextWrite(state, author);
+    changes.forEach(field => {
+      fields[field] = overwrite(fields[field], patch[field], writer);
+    });
+    check(Object.keys(fields).length <= MAX_FIELDS, '条目字段过多。');
+
+    const deleted = markKept(record.deleted, writer);
+    return withRecord(state, id, { deleted, fields }, writer);
+  }
+
+  function dateTitleId(date) {
+    return 'day-title:' + date;
+  }
+
+  const tripOverviewId = 'trip-overview';
+
+  function putMetadata(state, id, values, author) {
+    const current = state.records[id];
+    if (current && !isDeleted(current)) return edit(state, id, values, author);
+
+    const writer = nextWrite(state, author);
+    if (!current) {
+      check(Object.keys(state.records).length < MAX_RECORDS, '路书条目已达上限。');
+      return withRecord(state, id, initialRecord(values, writer), writer);
+    }
+
+    // Keep the previous merge history when recreating a deleted metadata record.
+    const fields = copy(current.fields);
+    for (const key of validateFields(values, true)) {
+      fields[key] = overwrite(fields[key], values[key], writer);
+    }
+    check(Object.keys(fields).length <= MAX_FIELDS, '条目字段过多。');
+    return withRecord(state, id, { deleted: overwrite(current.deleted, false, writer), fields }, writer);
+  }
+
+  function setDateHeading(state, date, patch, author) {
+    const id = dateTitleId(date);
+    return putMetadata(state, id, Object.assign({ type: 'note', date, title: '当天行程信息' }, patch), author);
+  }
+
+  function setTripOverview(state, patch, author) {
+    return putMetadata(state, tripOverviewId, Object.assign({ type: 'note', title: '全程安排' }, patch), author);
+  }
+
+  function reorder(state, ids, author) {
+    check(Array.isArray(ids) && new Set(ids).size === ids.length, '请重新选择行程顺序。');
+    const changes = ids.map((id, index) => {
+      const record = visibleRecord(state, id);
+      const order = String(index + 1);
+      return { id, record, order };
+    }).filter(({ record, order }) => !record.fields.order || choices(record.fields.order)[0].value !== order);
+    if (!changes.length) return state;
+    const writer = nextWrite(state, author);
+    const records = copy(state.records);
+    for (const { id, record, order } of changes) {
+      const fields = copy(record.fields);
+      fields.order = overwrite(fields.order, order, writer);
+      check(Object.keys(fields).length <= MAX_FIELDS, '条目字段过多。');
+      records[id] = { fields, deleted: markKept(record.deleted, writer) };
+    }
+    return Object.assign({}, state, { records, counter: writer.seq });
+  }
+
+  function remove(state, id, author) {
+    const record = visibleRecord(state, id);
+    const writer = nextWrite(state, author);
+    const deleted = overwrite(record.deleted, true, writer);
+    return withRecord(state, id, { deleted, fields: record.fields }, writer);
+  }
+
+  function resolve(state, id, field, choiceKey, author) {
+    const record = visibleRecord(state, id);
+    const register = field === DELETED ? record.deleted : record.fields[field];
+    check(register, '找不到这项冲突。');
+    const alternatives = choices(register);
+    const selected = alternatives.find(choice => choice.key === choiceKey);
+    check(alternatives.length > 1 && selected, '这项冲突已更新，请重新选择。');
+    const writer = nextWrite(state, author);
+    const resolved = overwrite(register, selected.value, writer);
+    if (field === DELETED) {
+      return withRecord(state, id, { deleted: resolved, fields: record.fields }, writer);
+    }
+    const fields = copy(record.fields);
+    fields[field] = resolved;
+    return withRecord(state, id, { deleted: markKept(record.deleted, writer), fields }, writer);
+  }
+
+  function documentFor(state) {
+    return {
+      format: FORMAT,
+      version: VERSION,
+      tripId: state.tripId,
+      title: state.title,
+      records: state.records
+    };
+  }
+
+  function withinByteLimit(text, limit) {
+    if (typeof text !== 'string' || text.length > limit) return false;
+    let bytes = 0;
+    for (let index = 0; index < text.length; index++) {
+      const unit = text.charCodeAt(index);
+      if (unit < 0x80) {
+        bytes++;
+      } else if (unit < 0x800) {
+        bytes += 2;
+      } else if (unit >= 0xd800 && unit <= 0xdbff && index + 1 < text.length) {
+        const next = text.charCodeAt(index + 1);
+        if (next >= 0xdc00 && next <= 0xdfff) {
+          bytes += 4;
+          index++;
+        } else {
+          bytes += 3;
+        }
+      } else {
+        bytes += 3;
+      }
+      if (bytes > limit) return false;
+    }
+    return true;
+  }
+
+  function exportJSON(state) {
+    const json = JSON.stringify(documentFor(state));
+    check(withinByteLimit(json, MAX_BYTES), '路书超过 5 MB，无法导出。');
+    return json;
+  }
+
+  function parseJSON(json, limit) {
+    check(withinByteLimit(json, limit), '路书文件大于 5 MB 或格式无效。');
+    try {
+      return JSON.parse(json.charCodeAt(0) === 0xfeff ? json.slice(1) : json);
+    } catch (error) {
+      throw new Error('无法读取 JSON，请选择路书导出的文件。');
+    }
+  }
+
+  function readRegister(input, field) {
+    check(isObject(input) && isObject(input.seen) && Array.isArray(input.entries), '路书修改记录格式无效。');
+    const actors = Object.keys(input.seen);
+    const limit = field === DELETED ? 2 * MAX_ACTORS : MAX_ACTORS;
+    check(actors.length <= MAX_ACTORS && input.entries.length > 0 && input.entries.length <= limit,
+      '路书修改记录格式无效或协作者过多。');
+    const seen = dictionary();
+    actors.forEach(actor => {
+      const seq = input.seen[actor];
+      check(isId(actor) && isCounter(seq) && (actor !== BASE_ACTOR || seq === 1), '路书修改编号无效。');
+      seen[actor] = seq;
+    });
+    const represented = new Set();
+    const pendingDeletes = new Set();
+    const entries = input.entries.map(entry => {
+      check(isObject(entry) && isId(entry.actor) && isCounter(entry.seq)
+        && typeof entry.author === 'string' && entry.author.length <= 60, '路书修改内容格式无效。');
+      const keepingPendingDelete = field === DELETED && entry.value === true;
+      const hasSeenVersion = keepingPendingDelete
+        ? seen[entry.actor] >= entry.seq
+        : seen[entry.actor] === entry.seq;
+      check(hasSeenVersion && !represented.has(dot(entry))
+        && (!keepingPendingDelete || !pendingDeletes.has(entry.actor)), '路书修改编号无效。');
+      represented.add(dot(entry));
+      if (keepingPendingDelete) pendingDeletes.add(entry.actor);
+      if (field === DELETED) {
+        check(typeof entry.value === 'boolean', '条目删除状态无效。');
+      } else {
+        verifyField(field, entry.value);
+      }
+      return { value: entry.value, actor: entry.actor, seq: entry.seq, author: entry.author };
+    });
+    return { seen, entries };
+  }
+
+  function readDocument(input, tripId) {
+    check(isObject(input) && input.format === FORMAT, '请选择本应用导出的路书 JSON。');
+    check(input.version === VERSION, '此文件的路书版本不受支持。');
+    check(input.tripId === tripId, '此文件属于另一份路书，无法合并。');
+    check(typeof input.title === 'string' && input.title.trim() && input.title.length <= 200, '路书名称无效。');
+    check(isObject(input.records), '路书条目格式无效。');
+    const ids = Object.keys(input.records);
+    check(ids.length <= MAX_RECORDS, '文件中的路书条目过多。');
+    const records = dictionary();
+    ids.forEach(id => {
+      const record = input.records[id];
+      check(isId(id) && isObject(record) && isObject(record.fields), '路书条目格式无效。');
+      check(own(record.fields, 'type') && own(record.fields, 'title'), '条目缺少名称或类型。');
+      const fieldNames = Object.keys(record.fields);
+      check(fieldNames.length <= MAX_FIELDS, '条目字段过多。');
+      const fields = dictionary();
+      fieldNames.forEach(field => {
+        check(isField(field), '条目字段名称无效。');
+        fields[field] = readRegister(record.fields[field], field);
+      });
+      records[id] = { deleted: readRegister(record.deleted, DELETED), fields };
+    });
+    return { tripId: input.tripId, title: input.title, records };
+  }
+
+  function mergeRegister(first, second) {
+    const seen = copy(first.seen);
+    Object.keys(second.seen).forEach(actor => {
+      seen[actor] = Math.max(seen[actor] || 0, second.seen[actor]);
+    });
+    check(Object.keys(seen).length <= MAX_ACTORS, '同一字段的协作者过多。');
+
+    // A missing version was superseded only if the other side has observed its dot.
+    const incoming = new Map(second.entries.map(entry => [dot(entry), entry]));
+    const entries = [];
+    first.entries.forEach(entry => {
+      const key = dot(entry);
+      if (incoming.has(key)) {
+        const peer = incoming.get(key);
+        check(entry.value === peer.value && entry.author === peer.author, '同一条修改的内容不一致，请核对文件。');
+        incoming.delete(key);
+        entries.push(entry);
+      } else if ((second.seen[entry.actor] || 0) < entry.seq) {
+        entries.push(entry);
+      }
+    });
+    incoming.forEach(entry => {
+      if ((first.seen[entry.actor] || 0) < entry.seq) entries.push(entry);
+    });
+    check(entries.length, '路书中的修改历史不一致，请核对文件。');
+    return { seen, entries };
+  }
+
+  function mergeRecord(first, second) {
+    const fields = copy(first.fields);
+    Object.keys(second.fields).forEach(field => {
+      fields[field] = own(fields, field)
+        ? mergeRegister(fields[field], second.fields[field])
+        : second.fields[field];
+    });
+    check(Object.keys(fields).length <= MAX_FIELDS, '条目字段过多。');
+    return { deleted: mergeRegister(first.deleted, second.deleted), fields };
+  }
+
+  function maxSeenCounter(records, actor, counter) {
+    Object.keys(records).forEach(id => {
+      const record = records[id];
+      counter = Math.max(counter, record.deleted.seen[actor] || 0);
+      Object.keys(record.fields).forEach(field => {
+        counter = Math.max(counter, record.fields[field].seen[actor] || 0);
+      });
+    });
+    return counter;
+  }
+
+  function merge(state, json) {
+    const file = readDocument(parseJSON(json, MAX_BYTES), state.tripId);
+    const records = copy(state.records);
+    Object.keys(file.records).forEach(id => {
+      records[id] = own(records, id) ? mergeRecord(records[id], file.records[id]) : file.records[id];
+    });
+    check(Object.keys(records).length <= MAX_RECORDS, '合并后的路书条目过多。');
+    const counter = maxSeenCounter(file.records, state.actor, state.counter);
+    return Object.assign({}, state, { records, counter });
+  }
+
+  function lookupById(list) {
+    const byId = dictionary();
+    list.forEach(record => { byId[record.id] = record; });
+    return byId;
+  }
+
+  function sameFields(first, second) {
+    const keys = Object.keys(first);
+    return keys.length === Object.keys(second).length && keys.every(key => first[key] === second[key]);
+  }
+
+  function conflictSignatures(list) {
+    const grouped = dictionary();
+    list.forEach(conflict => {
+      if (!grouped[conflict.id]) grouped[conflict.id] = dictionary();
+      grouped[conflict.id][conflict.field] = JSON.stringify(conflict.choices.map(choice => choice.value));
+    });
+    return grouped;
+  }
+
+  function previewMerge(state, json) {
+    const next = merge(state, json);
+    exportJSON(next);
+    const before = lookupById(records(state));
+    const after = lookupById(records(next));
+    const priorConflicts = conflictSignatures(conflicts(state));
+    const pendingConflicts = conflicts(next);
+    const upcomingConflicts = conflictSignatures(pendingConflicts);
+    const added = Object.keys(after).filter(id => !own(before, id)).length;
+    const deleted = Object.keys(before).filter(id => !own(after, id)).length;
+    const changed = Object.keys(after).filter(id => own(before, id)
+      && (!sameFields(before[id], after[id])
+        || !sameFields(priorConflicts[id] || {}, upcomingConflicts[id] || {}))).length;
+    const newConflicts = pendingConflicts.filter(conflict => !priorConflicts[conflict.id]
+      || !own(priorConflicts[conflict.id], conflict.field)).length;
+    return { state: next, added, changed, deleted, conflicts: pendingConflicts.length, newConflicts };
+  }
+
+  function storageKey(tripId) {
+    return 'kanto-roadbook-v1:' + tripId;
+  }
+
+  function save(storage, state) {
+    const document = exportJSON(state);
+    const local = JSON.stringify({ actor: state.actor, counter: state.counter });
+    storage.setItem(storageKey(state.tripId), local.slice(0, -1) + ',"document":' + document + '}');
+  }
+
+  function load(storage, base) {
+    const raw = storage.getItem(storageKey(base.tripId));
+    if (raw === null || raw === undefined) return create(base);
+    const saved = parseJSON(raw, MAX_BYTES + 1024);
+    check(isObject(saved) && isId(saved.actor) && saved.actor !== BASE_ACTOR
+      && (saved.counter === 0 || isCounter(saved.counter)), '本机路书的保存记录无法读取。');
+    const state = readDocument(saved.document, base.tripId);
+    const counter = maxSeenCounter(state.records, saved.actor, saved.counter);
+    return Object.assign(state, { actor: saved.actor, counter });
+  }
+
+  const api = { MAX_FIELD_LENGTH: MAX_TEXT, create, load, save, records, edit, dateTitleId, setDateHeading, tripOverviewId, setTripOverview, reorder, add, remove, merge, previewMerge, exportJSON, conflicts, resolve };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.RoadbookData = api;
+}(typeof window === 'object' ? window : global));
+</script>
+  <script>
+    'use strict';
+    const codec = window.RoadbookData;
+    const byId = id => document.getElementById(id);
+    const fileInput = byId('roadbook-file');
+    const open = byId('open-file');
+    const clear = byId('clear-file');
+    const feedback = byId('feedback');
+    const overview = byId('overview');
+    const dateFilter = byId('date-filter');
+    const dates = byId('dates');
+    const recordTypes = new Map([
+      ['activity', '活动'], ['transport', '交通'], ['booking', '预订'],
+      ['restaurant', '餐饮'], ['todo', '待办'], ['checklist', '检查清单'], ['note', '备注']
+    ]);
+    const detailLabels = new Map([
+      ['details', '说明'], ['notes', '备注'], ['route', '路线'], ['schedule', '时间安排'],
+      ['tripDescription', '行程说明'], ['dayDescription', '当天说明'], ['address', '地址'],
+      ['openingHours', '营业时间'], ['hours', '营业时间'], ['from', '出发地'], ['to', '目的地'],
+      ['cost', '费用'], ['price', '费用'], ['status', '状态'], ['transport', '交通'],
+      ['duration', '用时'], ['booking', '预约信息'], ['checkIn', '入住'], ['checkOut', '退房']
+    ]);
+    const dateFormat = new Intl.DateTimeFormat('zh-CN', {
+      timeZone: 'UTC', month: 'numeric', day: 'numeric', weekday: 'short'
+    });
+    let generation = 0;
+
+    function make(tag, className, text) {
+      const elm = document.createElement(tag);
+      if (className) elm.className = className;
+      if (text) elm.textContent = text;
+      return elm;
+    }
+
+    function inform(message, error = false) {
+      feedback.textContent = message;
+      feedback.toggleAttribute('data-error', error);
+    }
+
+    function readRoadbook(raw) {
+      let header;
+      try {
+        header = JSON.parse(raw.replace(/^\uFEFF/, ''));
+      } catch {
+        throw new Error('无法读取 JSON，请选择安卓路书导出的文件。');
+      }
+      if (header?.format !== 'kanto-roadbook') throw new Error('请选择本应用导出的路书 JSON。');
+      if (header.version !== 1) throw new Error('此路书文件版本暂不支持网页预览。');
+      const empty = codec.create({ tripId: header.tripId, title: header.title, records: [] }, 'web-preview');
+      return codec.merge(empty, raw);
+    }
+
+    function timeOf(record) {
+      const start = record.time || record.startTime || record.dueTime;
+      return [start, start === record.endTime ? '' : record.endTime].filter(Boolean).join('–');
+    }
+
+    function showRecord(record) {
+      const item = make('li', 'entry');
+      const details = Array.from(detailLabels)
+        .filter(([field]) => record[field]?.trim());
+      const summary = make(details.length ? 'summary' : 'div', details.length ? '' : 'compact-row');
+      const copy = make('span');
+      const meta = make('span', 'row-meta');
+      const time = timeOf(record);
+      if (time) meta.append(make('time', '', time));
+      meta.append(make('span', '', record.category || recordTypes.get(record.type)));
+      copy.append(meta, make('strong', 'row-title', record.tripTitle || record.title));
+      const location = record.location || record.area;
+      if (location && location !== record.title) copy.append(make('span', 'row-location', location));
+      summary.append(copy);
+      if (details.length) {
+        const body = make('details');
+        const content = make('div', 'details');
+        const fields = make('dl');
+        for (const [field, label] of details) {
+          fields.append(make('dt', '', label), make('dd', '', record[field]));
+        }
+        content.append(fields);
+        body.append(summary, content);
+        item.append(body);
+      } else {
+        item.append(summary);
+      }
+      return item;
+    }
+
+    function orderOf(entry) {
+      const order = Number(entry.order || entry.position || Infinity);
+      return Number.isFinite(order) ? order : Infinity;
+    }
+
+    function showRoadbook(state) {
+      const records = codec.records(state);
+      const groups = new Map();
+      const headings = new Map();
+      for (const record of records) {
+        const date = record.date || '';
+        if (!groups.has(date)) groups.set(date, []);
+        if (record.id === codec.dateTitleId(date)) {
+          headings.set(date, record.dayTitle);
+          if (!record.details && !record.notes && !record.dayDescription) continue;
+        }
+        groups.get(date).push(record);
+      }
+      const orderedDates = Array.from(groups.keys()).filter(Boolean).sort();
+      if (groups.has('')) orderedDates.push('');
+      const sections = document.createDocumentFragment();
+      const options = document.createDocumentFragment();
+      options.append(new Option('全部日期', 'all'));
+      for (const date of orderedDates) {
+        const dayLabel = date ? dateFormat.format(new Date(date + 'T00:00:00Z')) : '其他安排';
+        const section = make('section', 'day');
+        section.dataset.date = date;
+        const heading = headings.get(date);
+        section.append(make('h3', '', heading ? dayLabel + '　' + heading : dayLabel));
+        const sorted = groups.get(date).sort((a, b) => (orderOf(a) - orderOf(b)) || timeOf(a).localeCompare(timeOf(b)));
+        if (sorted.length) {
+          const list = make('ol', 'entries');
+          for (const record of sorted) list.append(showRecord(record));
+          section.append(list);
+        } else {
+          section.append(make('p', 'feedback', '当天暂未添加条目。'));
+        }
+        sections.append(section);
+        options.append(new Option(dayLabel, date));
+      }
+      if (!orderedDates.length) sections.append(make('p', 'feedback', '这份路书暂时没有可查看的条目。'));
+      byId('trip-heading').textContent = records.find(item => item.id === codec.tripOverviewId)?.tripTitle || state.title;
+      const conflicts = codec.conflicts(state).length;
+      const notice = byId('conflict-note');
+      notice.textContent = conflicts ? '这份路书有 ' + conflicts + ' 处修改待确认，可在安卓 App 中处理。' : '';
+      notice.hidden = !conflicts;
+      dateFilter.replaceChildren(options);
+      dateFilter.closest('label').hidden = orderedDates.length < 2;
+      dates.replaceChildren(sections);
+      overview.hidden = false;
+      clear.hidden = false;
+    }
+
+    open.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      fileInput.value = '';
+      if (!file) return;
+      const current = ++generation;
+      inform('正在打开路书…');
+      try {
+        if (file.size > 5 * 1024 * 1024) throw new Error('路书文件超过 5 MB，请选择较小的导出文件。');
+        const state = readRoadbook(await file.text());
+        if (current !== generation) return;
+        showRoadbook(state);
+        inform('已打开 ' + file.name);
+      } catch (error) {
+        if (current === generation) inform(error.message || '无法打开此路书文件。', true);
+      }
+    });
+
+    dateFilter.addEventListener('change', () => {
+      for (const day of dates.querySelectorAll('.day')) {
+        day.hidden = dateFilter.value !== 'all' && day.dataset.date !== dateFilter.value;
+      }
+    });
+
+    clear.addEventListener('click', () => {
+      generation++;
+      dates.replaceChildren();
+      dateFilter.replaceChildren();
+      byId('trip-heading').textContent = '';
+      byId('conflict-note').textContent = '';
+      clear.hidden = true;
+      overview.hidden = true;
+      inform('');
+      open.focus();
+    });
+  </script>
+</body>
+</html>
